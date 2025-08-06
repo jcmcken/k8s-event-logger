@@ -14,7 +14,8 @@ import (
 )
 
 var (
-	ignoreNormal = flag.Bool("ignore-normal", false, "ignore events of type 'Normal' to reduce noise")
+	ignoreNormal       = flag.Bool("ignore-normal", false, "ignore events of type 'Normal' to reduce noise")
+	stripManagedFields = flag.Bool("strip-managed-fields", false, "strip managed fields information from the events")
 )
 
 func main() {
@@ -58,10 +59,16 @@ func main() {
 		0,
 		cache.ResourceEventHandlerFuncs{
 			AddFunc: func(obj interface{}) {
-				if (*ignoreNormal && obj.(*corev1.Event).Type == corev1.EventTypeNormal) {
+				event := obj.(*corev1.Event)
+				if *ignoreNormal && event.Type == corev1.EventTypeNormal {
 					return
 				}
-				j, _ := json.Marshal(obj)
+
+				if *stripManagedFields {
+					event.ObjectMeta.ManagedFields = nil
+				}
+
+				j, _ := json.Marshal(event)
 				loggerEvent.Printf("%s\n", string(j))
 			},
 		},
